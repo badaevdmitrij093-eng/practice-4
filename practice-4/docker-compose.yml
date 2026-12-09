@@ -1,0 +1,44 @@
+# имя проекта задаёт префикс сети => inventory_backend
+name: inventory
+
+services:
+  web:
+    build: ./app
+    container_name: inv-web
+    ports:
+      - "${WEB_PORT:-8090}:8000"
+    environment:
+      DB_HOST: inv-db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [backend]
+    restart: always
+
+  db:
+    image: postgres:15-alpine
+    container_name: inv-db
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./app/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [backend]
+    restart: always
+
+networks:
+  backend:
+
+volumes:
+  pgdata:
